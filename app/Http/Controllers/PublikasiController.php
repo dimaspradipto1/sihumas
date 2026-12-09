@@ -343,16 +343,23 @@ class PublikasiController extends Controller
 
     private function attachPicReportLinks(array $picPetugas, array $submittedLinks): array
     {
-        foreach ($picPetugas as $index => &$pic) {
+        $normalized = [];
+
+        foreach ($picPetugas as $index => $pic) {
             $picLinks = $submittedLinks[$index] ?? [];
-            $pic['links'] = array_values(array_filter(
+            $links = array_values(array_filter(
                 array_map(fn ($link) => trim((string) $link), is_array($picLinks) ? $picLinks : []),
                 fn ($link) => $link !== ''
             ));
-        }
-        unset($pic);
 
-        return array_values($picPetugas);
+            $normalized[] = [
+                'nama' => trim((string) ($pic['nama'] ?? $pic['name'] ?? '')),
+                'peran' => trim((string) ($pic['peran'] ?? $pic['role'] ?? '')),
+                'links' => $links,
+            ];
+        }
+
+        return $normalized;
     }
 
     /**

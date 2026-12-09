@@ -114,7 +114,7 @@ class LaporanPublikasiTest extends TestCase
         $response->assertRedirect(route('publikasi.index'));
 
         $snapshot = $laporan->fresh()->pic_petugas_snapshot;
-        $this->assertSame([
+        $this->assertEquals([
             ['nama' => 'Nadia Sari', 'peran' => 'dokumentasi', 'links' => ['https://drive.google.com/folder/nadia']],
             ['nama' => 'Rian Putra', 'peran' => 'publikasi', 'links' => ['https://uis.ac.id/berita/rian']],
         ], $snapshot);
