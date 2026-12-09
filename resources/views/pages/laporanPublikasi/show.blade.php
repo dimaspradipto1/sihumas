@@ -106,14 +106,11 @@
             border: 2px solid #000;
             border-collapse: collapse;
             margin: 0 auto;
+            table-layout: fixed;
         }
 
-        /* Menyesuaikan lebar kolom Fakultas dan ukuran font */
         .laporan-table td.fakultas {
-            width: 80px;
-            /* Lebar kolom fakultas lebih kecil */
             font-size: 8px;
-            /* Ukuran font kecil untuk fakultas */
         }
 
         .laporan-table th,
@@ -124,18 +121,10 @@
             font-size: 10px;
             /* Ukuran font lebih kecil untuk seluruh tabel */
             text-align: left;
-        }
-
-        /* Perbesar lebar kolom Link Pelaporan */
-        .laporan-table td.link-pelaporan {
-            width: 100px;
-            /* Lebar kolom lebih besar untuk link pelaporan */
-            font-size: 10px;
-            /* Ukuran font lebih besar agar mudah dibaca */
+            overflow-wrap: anywhere;
         }
 
         .laporan-table td.pic-petugas {
-            min-width: 120px;
             vertical-align: top;
         }
 
@@ -143,14 +132,6 @@
             border-top: 1px dotted #999;
             margin-top: 4px;
             padding-top: 4px;
-        }
-
-        .pic-history-note {
-            color: #666;
-            display: block;
-            font-size: 8px;
-            font-style: italic;
-            margin-bottom: 4px;
         }
 
         .laporan-table td a {
@@ -279,10 +260,20 @@
 
     <div class="table-container">
         <table id="laporanPublikasi-table" class="laporan-table">
+            <colgroup>
+                <col style="width: 3%;">
+                <col style="width: 8%;">
+                <col style="width: 8%;">
+                <col style="width: 10%;">
+                <col style="width: 8%;">
+                <col style="width: 8%;">
+                <col style="width: 35%;">
+                <col style="width: 20%;">
+            </colgroup>
             <thead>
                 <tr>
-                    <th style="text-align: center; width: 30px;">No</th>
-                    <th style="width: 100px;">Tahun Akademik</th>
+                    <th style="text-align: center;">No</th>
+                    <th>Tahun Akademik</th>
                     <th>Fakultas</th>
                     <th>Jenis Pengajuan</th>
                     <th>Tanggal Awal</th>
@@ -317,7 +308,6 @@
                                 );
                             }
 
-                            $isHistoricalPicSnapshot = $laporan->pic_petugas_snapshot_source === 'first_submission';
                             $picRoleLabels = [
                                 'desain' => 'PIC Desain',
                                 'dokumentasi' => 'PIC Dokumentasi',
@@ -352,9 +342,6 @@
                         <td>{{ $laporan->pengajuan?->tgl_selesai ? \Carbon\Carbon::parse($laporan->pengajuan->tgl_selesai)->locale('id')->translatedFormat('l, d F Y') : '-' }}</td>
                         <td>{{ trim(strip_tags($laporan->pengajuan?->deskripsi_kegiatan ?? '')) ?: '-' }}</td>
                         <td class="pic-petugas">
-                            @unless($isHistoricalPicSnapshot)
-                                <span class="pic-history-note">Penugasan saat ini; histori belum tersedia</span>
-                            @endunless
                             @forelse($picList as $pic)
                                 @php
                                     $picName = is_array($pic) ? trim((string) ($pic['nama'] ?? $pic['name'] ?? '')) : trim((string) $pic);

@@ -138,7 +138,7 @@ class LaporanPublikasiTest extends TestCase
         $reportResponse->assertDontSee('<th>Link Pelaporan</th>', false);
     }
 
-    public function test_legacy_report_shows_current_pic_with_historical_data_notice(): void
+    public function test_legacy_report_shows_current_pic_without_historical_notice(): void
     {
         $user = User::factory()->create(['is_admin' => true]);
         $pengajuan = $this->createPengajuan($user, [
@@ -168,7 +168,7 @@ class LaporanPublikasiTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('PIC Aktif');
-        $response->assertSee('Penugasan saat ini; histori belum tersedia');
+        $response->assertDontSee('Penugasan saat ini; histori belum tersedia');
     }
 
     private function createPengajuan(User $user, array $overrides = []): Pengajuan
