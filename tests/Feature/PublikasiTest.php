@@ -314,6 +314,52 @@ class PublikasiTest extends TestCase
         $this->assertEquals('Laporan sudah lengkap dan dokumentasi memadai.', $publikasi->catatan_validasi);
     }
 
+    public function test_updating_publikasi_creates_missing_laporan_record_for_report_list(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $pengajuan = Pengajuan::create([
+            'user_id' => $admin->id,
+            'nama_kegiatan' => 'Laporan yang Sebelumnya Belum Terhubung',
+            'tgl_awal' => '2026-12-10',
+            'tgl_selesai' => '2026-12-11',
+            'unit_kegiatan' => 'Humas',
+            'status' => 'diterima',
+        ]);
+        $publikasi = Publikasi::create([
+            'user_id' => $admin->id,
+            'pengajuan_id' => $pengajuan->id,
+        ]);
+
+        $response = $this->actingAs($admin)->put(route('publikasi.update', $publikasi), [
+            'upload_laporan' => 'Laporan kegiatan sudah selesai.',
+        ]);
+
+        $response->assertRedirect(route('publikasi.index'));
+        $this->assertDatabaseHas('laporan_publikasis', [
+            'publikasi_id' => $publikasi->id,
+            'pengajuan_id' => $pengajuan->id,
+            'tgl_awal' => '2026-12-10',
+            'tgl_selesai' => '2026-12-11',
+        ]);
+
+        $laporanResponse = $this->actingAs($admin)->getJson(route('laporan-publikasi.index', [
+            'columns' => [
+                0 => ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'orderable' => 'false'],
+                1 => ['data' => 'nama_kegiatan', 'name' => 'pengajuan.nama_kegiatan', 'orderable' => 'true'],
+            ],
+            'search' => ['value' => 'Laporan yang Sebelumnya Belum Terhubung', 'regex' => 'false'],
+        ]), [
+            'X-Requested-With' => 'XMLHttpRequest',
+        ]);
+
+        $laporanResponse->assertOk();
+        $this->assertNotEmpty($laporanResponse->json('data'));
+        $this->assertStringContainsString(
+            'Laporan yang Sebelumnya Belum Terhubung',
+            $laporanResponse->json('data.0.nama_kegiatan')
+        );
+    }
+
     public function test_active_tahun_akademik_is_automatically_assigned_to_publikasi(): void
     {
         $admin = User::factory()->create(['is_admin' => 1]);

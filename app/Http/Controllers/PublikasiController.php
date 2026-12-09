@@ -254,6 +254,18 @@ class PublikasiController extends Controller
 
         $publikasi->update($data);
 
+        if ($publikasi->pengajuan_id) {
+            $publikasi->laporanPublikasi()->firstOrCreate(
+                [],
+                [
+                    'user_id' => $publikasi->user_id ?? auth()->id(),
+                    'pengajuan_id' => $publikasi->pengajuan_id,
+                    'tgl_awal' => $publikasi->pengajuan?->tgl_awal,
+                    'tgl_selesai' => $publikasi->pengajuan?->tgl_selesai,
+                ]
+            );
+        }
+
         $toastMsg = auth()->user()->is_admin 
             ? 'Laporan kegiatan berhasil diperbarui' 
             : 'Laporan kegiatan berhasil dikirim dan menunggu validasi Admin';
