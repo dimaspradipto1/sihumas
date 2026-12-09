@@ -99,16 +99,26 @@ class LaporanPublikasiTest extends TestCase
             'tgl_selesai' => $pengajuan->tgl_selesai,
         ]);
 
+        $editResponse = $this->actingAs($user)->get(route('publikasi.edit', $publikasi));
+        $editResponse->assertOk();
+        $editResponse->assertSee('Link Pelaporan per PIC');
+        $editResponse->assertSee('pic_laporan_links[0][]', false);
+
         $response = $this->actingAs($user)->put(route('publikasi.update', $publikasi), [
             'upload_laporan' => 'Laporan kegiatan sudah selesai.',
+            'pic_laporan_links' => [
+                0 => ['https://drive.google.com/folder/nadia'],
+                1 => ['https://uis.ac.id/berita/rian'],
+            ],
         ]);
         $response->assertRedirect(route('publikasi.index'));
 
         $snapshot = $laporan->fresh()->pic_petugas_snapshot;
         $this->assertSame([
-            ['nama' => 'Nadia Sari', 'peran' => 'dokumentasi'],
-            ['nama' => 'Rian Putra', 'peran' => 'publikasi'],
+            ['nama' => 'Nadia Sari', 'peran' => 'dokumentasi', 'links' => ['https://drive.google.com/folder/nadia']],
+            ['nama' => 'Rian Putra', 'peran' => 'publikasi', 'links' => ['https://uis.ac.id/berita/rian']],
         ], $snapshot);
+        $this->assertSame('first_submission', $laporan->fresh()->pic_petugas_snapshot_source);
 
         $pengajuan->update([
             'pic_petugas' => [['nama' => 'PIC Pengganti', 'peran' => 'general']],
@@ -120,8 +130,12 @@ class LaporanPublikasiTest extends TestCase
         $reportResponse->assertSee('PIC Dokumentasi');
         $reportResponse->assertSee('Rian Putra');
         $reportResponse->assertSee('PIC Publikasi');
+        $reportResponse->assertSee('href="https://drive.google.com/folder/nadia"', false);
+        $reportResponse->assertSee('href="https://uis.ac.id/berita/rian"', false);
         $reportResponse->assertDontSee('PIC Pengganti');
         $reportResponse->assertDontSee('Penugasan saat ini; histori belum tersedia');
+        $reportResponse->assertSee('PIC &amp; Link Pelaporan', false);
+        $reportResponse->assertDontSee('<th>Link Pelaporan</th>', false);
     }
 
     public function test_legacy_report_shows_current_pic_with_historical_data_notice(): void

@@ -166,11 +166,85 @@
                                     </div>
                                     @endif
 
+                                    @php
+                                        $savedPicSnapshot = $publikasi->laporanPublikasi?->pic_petugas_snapshot;
+                                        $picReportEntries = is_array($savedPicSnapshot)
+                                            ? $savedPicSnapshot
+                                            : ($pengajuan?->pic_petugas ?? []);
+
+                                        if (empty($picReportEntries) && !empty($pengajuan?->petugas_ditugaskan)) {
+                                            $legacyPicNames = preg_split('/[,;\r\n]+/', $pengajuan->petugas_ditugaskan);
+                                            $picReportEntries = array_map(
+                                                fn ($name) => ['nama' => trim($name), 'peran' => '', 'links' => []],
+                                                array_filter($legacyPicNames, fn ($name) => trim($name) !== '')
+                                            );
+                                        }
+                                    @endphp
+                                    <div class="mb-4">
+                                        <label class="form-label text-uppercase fw-bold">
+                                            <i class="fa-solid fa-link me-1 text-primary"></i> Link Pelaporan per PIC
+                                        </label>
+                                        <small class="text-muted d-block mb-2">Masukkan satu atau lebih tautan di bawah nama PIC yang bertanggung jawab. Nomor WhatsApp dan catatan tugas tidak disimpan bersama tautan.</small>
+
+                                        @unless($publikasi->laporanPublikasi?->pic_petugas_snapshot_source === 'first_submission')
+                                            <div class="alert alert-warning py-2 px-3 small">
+                                                Snapshot PIC historis belum tersedia. Daftar PIC saat ini akan digunakan saat tautan per PIC disimpan.
+                                            </div>
+                                        @endunless
+
+                                        @forelse($picReportEntries as $picIndex => $picEntry)
+                                            @php
+                                                $picEntry = is_array($picEntry) ? $picEntry : ['nama' => (string) $picEntry];
+                                                $picName = trim((string) ($picEntry['nama'] ?? $picEntry['name'] ?? 'PIC'));
+                                                $picRole = strtolower(trim((string) ($picEntry['peran'] ?? $picEntry['role'] ?? '')));
+                                                $picRoleLabels = [
+                                                    'desain' => 'PIC Desain',
+                                                    'dokumentasi' => 'PIC Dokumentasi',
+                                                    'publikasi' => 'PIC Publikasi',
+                                                    'general' => 'PIC General',
+                                                ];
+                                                $picRoleLabel = $picRoleLabels[$picRole] ?? ($picRole !== '' ? 'PIC ' . ucwords(str_replace(['_', '-'], ' ', $picRole)) : 'PIC');
+                                                $picLinks = old('pic_laporan_links.' . $picIndex, $picEntry['links'] ?? []);
+                                                if (!is_array($picLinks) || empty($picLinks)) {
+                                                    $picLinks = [''];
+                                                }
+                                                $picLinkContainerId = 'picReportLinks' . $picIndex;
+                                            @endphp
+                                            <div class="card border mb-3">
+                                                <div class="card-header py-2 bg-light">
+                                                    <strong>{{ $picName }}</strong>
+                                                    <span class="badge bg-secondary ms-1">{{ $picRoleLabel }}</span>
+                                                </div>
+                                                <div class="card-body py-2">
+                                                    <div id="{{ $picLinkContainerId }}" class="pic-report-link-container">
+                                                        @foreach($picLinks as $picLink)
+                                                            <div class="input-group mb-2 pic-report-link-row">
+                                                                <span class="input-group-text bg-white text-primary"><i class="fa-solid fa-link"></i></span>
+                                                                <input type="url" name="pic_laporan_links[{{ $picIndex }}][]" class="form-control"
+                                                                    value="{{ $picLink }}" placeholder="https://...">
+                                                                <button type="button" class="btn btn-outline-danger btn-remove-pic-report-link"
+                                                                    title="Hapus tautan" {{ count($picLinks) <= 1 ? 'style=display:none;' : '' }}>
+                                                                    <i class="fa-solid fa-trash-can"></i>
+                                                                </button>
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                    <button type="button" class="btn btn-sm btn-outline-primary btn-add-pic-report-link"
+                                                        data-target="{{ $picLinkContainerId }}" data-index="{{ $picIndex }}">
+                                                        <i class="fa-solid fa-circle-plus me-1"></i> Tambah tautan
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        @empty
+                                            <div class="alert alert-light border small mb-0">Belum ada PIC yang ditugaskan untuk kegiatan ini.</div>
+                                        @endforelse
+                                    </div>
+
                                     @if ($showLinkDokumentasi)
                                     <!-- Link Dokumentasi -->
                                     <div class="mb-4">
                                         <label for="link_dokumentasi" class="form-label text-uppercase fw-bold">
-                                            <i class="fa-solid fa-folder-open me-1 text-primary"></i> Link Dokumentasi
+                                            <i class="fa-solid fa-folder-open me-1 text-primary"></i> Link Dokumentasi Umum
                                         </label>
                                         <div class="input-group">
                                             <span class="input-group-text bg-white text-primary">
@@ -242,9 +316,10 @@
                                     <!-- Link Publikasi (Bisa Tambah Lebih Dari 1 Link) -->
                                     <div class="mb-4">
                                         <label class="form-label text-uppercase fw-bold d-flex justify-content-between align-items-center">
-                                            <span><i class="fa-solid fa-globe me-1 text-success"></i> Link Publikasi (Media Online / Website / Sosmed)</span>
+                                            <span><i class="fa-solid fa-globe me-1 text-success"></i> Link Publikasi Umum (Media Online / Website / Sosmed)</span>
                                             <small class="text-muted fw-normal">Bisa lebih dari 1 link</small>
                                         </label>
+                                        <small class="text-muted d-block mb-2">Tautan di bagian ini tidak dikaitkan ke PIC tertentu. Untuk tautan milik PIC, gunakan bagian Link Pelaporan per PIC.</small>
 
                                         @php
                                             $existingLinks = old('link_publikasi', $publikasi->link_publikasi_array ?? []);
@@ -425,6 +500,51 @@
 
                 updateRemoveButtons();
             }
+
+            function updatePicLinkRemoveButtons(container) {
+                const rows = container.querySelectorAll('.pic-report-link-row');
+                rows.forEach(function(row) {
+                    const button = row.querySelector('.btn-remove-pic-report-link');
+                    if (button) {
+                        button.style.display = rows.length > 1 ? 'inline-flex' : 'none';
+                    }
+                });
+            }
+
+            document.addEventListener('click', function(event) {
+                const target = event.target instanceof Element ? event.target : null;
+                if (!target) return;
+
+                const addPicLinkButton = target.closest('.btn-add-pic-report-link');
+                if (addPicLinkButton) {
+                    const container = document.getElementById(addPicLinkButton.dataset.target);
+                    if (!container) return;
+
+                    const row = document.createElement('div');
+                    row.className = 'input-group mb-2 pic-report-link-row';
+                    row.innerHTML = `
+                        <span class="input-group-text bg-white text-primary"><i class="fa-solid fa-link"></i></span>
+                        <input type="url" name="pic_laporan_links[${addPicLinkButton.dataset.index}][]" class="form-control" placeholder="https://...">
+                        <button type="button" class="btn btn-outline-danger btn-remove-pic-report-link" title="Hapus tautan">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    `;
+                    container.appendChild(row);
+                    updatePicLinkRemoveButtons(container);
+                    row.querySelector('input').focus();
+                    return;
+                }
+
+                const removePicLinkButton = target.closest('.btn-remove-pic-report-link');
+                if (removePicLinkButton) {
+                    const container = removePicLinkButton.closest('.pic-report-link-container');
+                    const row = removePicLinkButton.closest('.pic-report-link-row');
+                    if (container && row && container.querySelectorAll('.pic-report-link-row').length > 1) {
+                        row.remove();
+                        updatePicLinkRemoveButtons(container);
+                    }
+                }
+            });
         });
     </script>
     @endpush

@@ -135,7 +135,7 @@ class PublikasiController extends Controller
      */
     public function edit(Publikasi $publikasi)
     {
-        $publikasi->loadMissing(['pengajuan', 'validator']);
+        $publikasi->loadMissing(['pengajuan', 'validator', 'laporanPublikasi']);
         $pengajuan = $publikasi->pengajuan;  
         return view('pages.publikasi.edit', compact('publikasi', 'pengajuan'));
     }
@@ -146,6 +146,10 @@ class PublikasiController extends Controller
     public function update(PublikasiRequest $request, Publikasi $publikasi)
     {
         $wasUnreported = $publikasi->isBelumDilaporkan();
+        $submittedPicLinks = $request->input('pic_laporan_links', []);
+        $hasPicLinkContent = collect($submittedPicLinks)
+            ->flatten()
+            ->contains(fn ($link) => is_string($link) && trim($link) !== '');
         $hadReportContent = filled($publikasi->upload_laporan)
             || filled($publikasi->link_dokumentasi)
             || filled($publikasi->link_publikasi)
@@ -273,43 +277,29 @@ class PublikasiController extends Controller
             $hasReportContent = filled($publikasi->upload_laporan)
                 || filled($publikasi->link_dokumentasi)
                 || filled($publikasi->link_publikasi)
-                || !empty($publikasi->dokumentasi_files_array);
-
-            if (
-                $wasUnreported
+                || !empty($publikasi->dokumentasi_files_array)
+                || $hasPicLinkContent;
+            $isFirstReportSubmission = $wasUnreported
                 && !$hadReportContent
-                && ($hasReportContent || !$publikasi->isBelumDilaporkan())
-                && $laporanPublikasi->pic_petugas_snapshot === null
-            ) {
-                $pengajuan = $publikasi->pengajuan;
-                $picPetugas = $pengajuan?->pic_petugas ?? [];
+                && ($hasReportContent || !$publikasi->isBelumDilaporkan());
 
-                if (empty($picPetugas) && !empty($pengajuan?->petugas_ditugaskan)) {
-                    $names = preg_split('/[,;\r\n]+/', $pengajuan->petugas_ditugaskan);
-                    $picPetugas = array_map(
-                        fn ($name) => ['nama' => trim($name), 'peran' => ''],
-                        array_filter($names, fn ($name) => trim($name) !== '')
-                    );
+            if ($laporanPublikasi->pic_petugas_snapshot === null && ($isFirstReportSubmission || $hasPicLinkContent)) {
+                $picSnapshot = $this->buildPicPetugasSnapshot($publikasi->pengajuan);
+                if ($request->has('pic_laporan_links')) {
+                    $picSnapshot = $this->attachPicReportLinks($picSnapshot, $submittedPicLinks);
                 }
 
-                $laporanPublikasi->pic_petugas_snapshot = array_values(array_filter(array_map(
-                    function ($pic) {
-                        if (!is_array($pic)) {
-                            return null;
-                        }
-
-                        $name = trim((string) ($pic['nama'] ?? $pic['name'] ?? ''));
-                        if ($name === '') {
-                            return null;
-                        }
-
-                        return [
-                            'nama' => $name,
-                            'peran' => trim((string) ($pic['peran'] ?? $pic['role'] ?? '')),
-                        ];
-                    },
-                    is_array($picPetugas) ? $picPetugas : []
-                )));
+                $laporanPublikasi->pic_petugas_snapshot = $picSnapshot;
+                $laporanPublikasi->pic_petugas_snapshot_source = $isFirstReportSubmission
+                    ? 'first_submission'
+                    : 'legacy_update';
+                $laporanPublikasi->save();
+            } elseif (is_array($laporanPublikasi->pic_petugas_snapshot) && $request->has('pic_laporan_links')) {
+                $laporanPublikasi->pic_petugas_snapshot = $this->attachPicReportLinks(
+                    $laporanPublikasi->pic_petugas_snapshot,
+                    $submittedPicLinks
+                );
+                $laporanPublikasi->pic_petugas_snapshot_source ??= 'legacy_update';
                 $laporanPublikasi->save();
             }
         }
@@ -320,6 +310,49 @@ class PublikasiController extends Controller
 
         Alert::success('Berhasil', $toastMsg)->toToast()->autoclose(3000);
         return redirect()->route('publikasi.index');
+    }
+
+    private function buildPicPetugasSnapshot(?Pengajuan $pengajuan): array
+    {
+        $picPetugas = $pengajuan?->pic_petugas ?? [];
+        if (empty($picPetugas) && !empty($pengajuan?->petugas_ditugaskan)) {
+            $names = preg_split('/[,;\r\n]+/', $pengajuan->petugas_ditugaskan);
+            $picPetugas = array_map(
+                fn ($name) => ['nama' => trim($name), 'peran' => ''],
+                array_filter($names, fn ($name) => trim($name) !== '')
+            );
+        }
+
+        return array_values(array_filter(array_map(function ($pic) {
+            if (!is_array($pic)) {
+                return null;
+            }
+
+            $name = trim((string) ($pic['nama'] ?? $pic['name'] ?? ''));
+            if ($name === '') {
+                return null;
+            }
+
+            return [
+                'nama' => $name,
+                'peran' => trim((string) ($pic['peran'] ?? $pic['role'] ?? '')),
+                'links' => [],
+            ];
+        }, is_array($picPetugas) ? $picPetugas : [])));
+    }
+
+    private function attachPicReportLinks(array $picPetugas, array $submittedLinks): array
+    {
+        foreach ($picPetugas as $index => &$pic) {
+            $picLinks = $submittedLinks[$index] ?? [];
+            $pic['links'] = array_values(array_filter(
+                array_map(fn ($link) => trim((string) $link), is_array($picLinks) ? $picLinks : []),
+                fn ($link) => $link !== ''
+            ));
+        }
+        unset($pic);
+
+        return array_values($picPetugas);
     }
 
     /**

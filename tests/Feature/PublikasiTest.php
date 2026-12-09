@@ -483,6 +483,7 @@ class PublikasiTest extends TestCase
             'link_dokumentasi' => 'bukan-url-valid',
             'link_desain' => 'tidak-valid',
             'link_publikasi' => ['invalid-link'],
+            'pic_laporan_links' => [0 => ['invalid-link']],
             'dokumentasi_files' => [$badFile],
         ]);
 
@@ -490,6 +491,7 @@ class PublikasiTest extends TestCase
             'link_dokumentasi',
             'link_desain',
             'link_publikasi.0',
+            'pic_laporan_links.0.0',
             'dokumentasi_files.0',
         ]);
     }

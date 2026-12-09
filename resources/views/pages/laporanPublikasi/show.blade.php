@@ -285,11 +285,10 @@
                     <th style="width: 100px;">Tahun Akademik</th>
                     <th>Fakultas</th>
                     <th>Jenis Pengajuan</th>
-                    <th>PIC Humas</th>
                     <th>Tanggal Awal</th>
                     <th>Tanggal Selesai</th>
                     <th>Deskripsi Kegiatan</th>
-                    <th>Link Pelaporan</th>
+                    <th>PIC &amp; Link Pelaporan</th>
                 </tr>
             </thead>
             <tbody>
@@ -313,15 +312,42 @@
                                 );
                             }
 
+                            $isHistoricalPicSnapshot = $laporan->pic_petugas_snapshot_source === 'first_submission';
                             $picRoleLabels = [
                                 'desain' => 'PIC Desain',
                                 'dokumentasi' => 'PIC Dokumentasi',
                                 'publikasi' => 'PIC Publikasi',
                                 'general' => 'PIC General',
                             ];
+
+                            $generalLinks = [];
+                            $publicationLinks = $laporan->publikasi?->link_publikasi_array ?? [];
+                            $reportNarrative = trim((string) ($laporan->publikasi?->upload_laporan ?? ''));
+                            if (filter_var($reportNarrative, FILTER_VALIDATE_URL)) {
+                                $generalLinks[] = ['label' => 'Link laporan umum', 'url' => $reportNarrative];
+                            }
+                            $documentationLink = trim((string) ($laporan->publikasi?->link_dokumentasi ?? ''));
+                            if (filter_var($documentationLink, FILTER_VALIDATE_URL)) {
+                                $generalLinks[] = ['label' => 'Link dokumentasi umum', 'url' => $documentationLink];
+                            }
+                            $designLink = trim((string) ($laporan->publikasi?->pengajuan?->link_desain ?? ''));
+                            if (filter_var($designLink, FILTER_VALIDATE_URL)) {
+                                $generalLinks[] = ['label' => 'Link desain umum', 'url' => $designLink];
+                            }
+                            foreach ($publicationLinks as $index => $link) {
+                                if (filter_var($link, FILTER_VALIDATE_URL)) {
+                                    $generalLinks[] = [
+                                        'label' => 'Link publikasi umum' . (count($publicationLinks) > 1 ? ' #' . ($index + 1) : ''),
+                                        'url' => $link,
+                                    ];
+                                }
+                            }
                         @endphp
+                        <td>{{ $laporan->pengajuan?->tgl_awal ? \Carbon\Carbon::parse($laporan->pengajuan->tgl_awal)->locale('id')->translatedFormat('l, d F Y') : '-' }}</td>
+                        <td>{{ $laporan->pengajuan?->tgl_selesai ? \Carbon\Carbon::parse($laporan->pengajuan->tgl_selesai)->locale('id')->translatedFormat('l, d F Y') : '-' }}</td>
+                        <td>{{ trim(strip_tags($laporan->pengajuan?->deskripsi_kegiatan ?? '')) ?: '-' }}</td>
                         <td class="pic-petugas">
-                            @unless($hasPicSnapshot)
+                            @unless($isHistoricalPicSnapshot)
                                 <span class="pic-history-note">Penugasan saat ini; histori belum tersedia</span>
                             @endunless
                             @forelse($picList as $pic)
@@ -329,41 +355,54 @@
                                     $picName = is_array($pic) ? trim((string) ($pic['nama'] ?? $pic['name'] ?? '')) : trim((string) $pic);
                                     $picRole = is_array($pic) ? strtolower(trim((string) ($pic['peran'] ?? $pic['role'] ?? ''))) : '';
                                     $picRoleLabel = $picRoleLabels[$picRole] ?? ($picRole !== '' ? 'PIC ' . ucwords(str_replace(['_', '-'], ' ', $picRole)) : 'PIC');
+                                    $picLinks = is_array($pic) && is_array($pic['links'] ?? null)
+                                        ? array_values(array_filter($pic['links'], fn ($link) => is_string($link) && filter_var($link, FILTER_VALIDATE_URL)))
+                                        : [];
                                 @endphp
                                 @if($picName !== '')
                                     <div class="pic-entry">
                                         <strong>{{ $picName }}</strong><br>
                                         <small>{{ $picRoleLabel }}</small>
+                                        @forelse($picLinks as $linkIndex => $picLink)
+                                            <br><a href="{{ $picLink }}" target="_blank" rel="noopener noreferrer">Tautan {{ $linkIndex + 1 }}</a>
+                                        @empty
+                                            <br><small class="text-muted">Belum ada tautan</small>
+                                        @endforelse
                                     </div>
                                 @endif
                             @empty
                                 <span style="color: #888;">{{ $hasPicSnapshot ? 'Tidak ada PIC tercatat' : '-' }}</span>
                             @endforelse
-                        </td>
-                        <td>{{ $laporan->pengajuan?->tgl_awal ? \Carbon\Carbon::parse($laporan->pengajuan->tgl_awal)->locale('id')->translatedFormat('l, d F Y') : '-' }}</td>
-                        <td>{{ $laporan->pengajuan?->tgl_selesai ? \Carbon\Carbon::parse($laporan->pengajuan->tgl_selesai)->locale('id')->translatedFormat('l, d F Y') : '-' }}</td>
-                        <td>{{ trim(strip_tags($laporan->pengajuan?->deskripsi_kegiatan ?? '')) ?: '-' }}</td>
-                        <td class="link-pelaporan">
-                            @php
-                                $linkPublikasiList = $laporan->publikasi?->link_publikasi_array ?? [];
-                            @endphp
-                            @if($laporan->publikasi?->upload_laporan)
-                                <a href="{{ $laporan->publikasi->upload_laporan }}" target="_blank">Link Pelaporan</a><br>
-                            @endif
-                            @if($laporan->publikasi?->link_dokumentasi)
-                                <a href="{{ $laporan->publikasi->link_dokumentasi }}" target="_blank">Link Dokumentasi</a><br>
-                            @endif
-                            @foreach($linkPublikasiList as $index => $link)
-                                <a href="{{ $link }}" target="_blank" rel="noopener noreferrer">Link Publikasi{{ count($linkPublikasiList) > 1 ? ' #' . ($index + 1) : '' }}</a><br>
+                            @foreach($generalLinks as $generalLink)
+                                @php
+                                    $isAssignedLink = false;
+                                    foreach ($picList as $pic) {
+                                        $assignedPicLinks = is_array($pic) && is_array($pic['links'] ?? null)
+                                            ? $pic['links']
+                                            : [];
+                                        if (in_array($generalLink['url'], $assignedPicLinks, true)) {
+                                            $isAssignedLink = true;
+                                            break;
+                                        }
+                                    }
+                                @endphp
+                                @unless($isAssignedLink)
+                                    <div class="pic-entry">
+                                        <small class="text-muted">{{ $generalLink['label'] }}</small><br>
+                                        <a href="{{ $generalLink['url'] }}" target="_blank" rel="noopener noreferrer">Buka tautan</a>
+                                    </div>
+                                @endunless
                             @endforeach
-                            @if(!$laporan->publikasi?->upload_laporan && !$laporan->publikasi?->link_dokumentasi && empty($linkPublikasiList))
+                            @if(empty($picList) && empty($generalLinks))
                                 <span style="color: #888;">-</span>
+                            @elseif(empty($picList))
+                                <span class="pic-history-note">PIC tidak tercatat</span>
                             @endif
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" style="text-align: center; padding: 25px; color: #666; font-style: italic;">
+                        <td colspan="8" style="text-align: center; padding: 25px; color: #666; font-style: italic;">
                             Tidak ada data laporan kegiatan untuk filter yang dipilih.
                         </td>
                     </tr>
