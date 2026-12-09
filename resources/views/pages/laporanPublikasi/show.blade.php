@@ -278,16 +278,19 @@
                         <td>{{ $laporan->pengajuan?->tgl_selesai ? \Carbon\Carbon::parse($laporan->pengajuan->tgl_selesai)->locale('id')->translatedFormat('l, d F Y') : '-' }}</td>
                         <td>{{ trim(strip_tags($laporan->pengajuan?->deskripsi_kegiatan ?? '')) ?: '-' }}</td>
                         <td class="link-pelaporan">
+                            @php
+                                $linkPublikasiList = $laporan->publikasi?->link_publikasi_array ?? [];
+                            @endphp
                             @if($laporan->publikasi?->upload_laporan)
                                 <a href="{{ $laporan->publikasi->upload_laporan }}" target="_blank">Link Pelaporan</a><br>
                             @endif
                             @if($laporan->publikasi?->link_dokumentasi)
                                 <a href="{{ $laporan->publikasi->link_dokumentasi }}" target="_blank">Link Dokumentasi</a><br>
                             @endif
-                            @if($laporan->publikasi?->link_publikasi)
-                                <a href="{{ $laporan->publikasi->link_publikasi }}" target="_blank">Link Publikasi</a>
-                            @endif
-                            @if(!$laporan->publikasi?->upload_laporan && !$laporan->publikasi?->link_dokumentasi && !$laporan->publikasi?->link_publikasi)
+                            @foreach($linkPublikasiList as $index => $link)
+                                <a href="{{ $link }}" target="_blank" rel="noopener noreferrer">Link Publikasi{{ count($linkPublikasiList) > 1 ? ' #' . ($index + 1) : '' }}</a><br>
+                            @endforeach
+                            @if(!$laporan->publikasi?->upload_laporan && !$laporan->publikasi?->link_dokumentasi && empty($linkPublikasiList))
                                 <span style="color: #888;">-</span>
                             @endif
                         </td>

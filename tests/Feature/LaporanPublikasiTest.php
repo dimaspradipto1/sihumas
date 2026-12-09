@@ -39,6 +39,34 @@ class LaporanPublikasiTest extends TestCase
         $response->assertSee('laporan kegiatan humas dan publikasi', false);
     }
 
+    public function test_print_report_uses_decoded_publication_urls_as_external_links(): void
+    {
+        $user = User::factory()->create(['is_admin' => true]);
+        $pengajuan = $this->createPengajuan($user, [
+            'nama_kegiatan' => 'Kegiatan dengan Link Instagram',
+        ]);
+        $url = 'https://www.instagram.com//stories//official.uisbatam//4032297242417358384?utm_source=ig_story_item_share&dmpr=MmZlNHdwOHU3bmZ2%22';
+        $publikasi = Publikasi::create([
+            'user_id' => $user->id,
+            'pengajuan_id' => $pengajuan->id,
+            'link_publikasi' => json_encode([$url]),
+        ]);
+        LaporanPublikasi::create([
+            'pengajuan_id' => $pengajuan->id,
+            'user_id' => $user->id,
+            'publikasi_id' => $publikasi->id,
+            'tgl_awal' => $pengajuan->tgl_awal,
+            'tgl_selesai' => $pengajuan->tgl_selesai,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('laporan-publikasi.show'));
+
+        $response->assertOk();
+        $response->assertSee('href="' . e($url) . '"', false);
+        $response->assertSee('rel="noopener noreferrer"', false);
+        $response->assertDontSee('href="[' . e($url), false);
+    }
+
     private function createPengajuan(User $user, array $overrides = []): Pengajuan
     {
         return Pengajuan::create(array_merge([
