@@ -134,6 +134,25 @@
             /* Ukuran font lebih besar agar mudah dibaca */
         }
 
+        .laporan-table td.pic-petugas {
+            min-width: 120px;
+            vertical-align: top;
+        }
+
+        .pic-entry + .pic-entry {
+            border-top: 1px dotted #999;
+            margin-top: 4px;
+            padding-top: 4px;
+        }
+
+        .pic-history-note {
+            color: #666;
+            display: block;
+            font-size: 8px;
+            font-style: italic;
+            margin-bottom: 4px;
+        }
+
         .laporan-table td a {
             color: #007bff;
             text-decoration: none;
@@ -182,6 +201,11 @@
 
         /* Media print: Menyembunyikan tombol Download dan Kembali serta mengubah font menjadi kecil */
         @media print {
+            @page {
+                size: A4 landscape;
+                margin: 10mm;
+            }
+
             .print-buttons {
                 display: none;
             }
@@ -261,6 +285,7 @@
                     <th style="width: 100px;">Tahun Akademik</th>
                     <th>Fakultas</th>
                     <th>Jenis Pengajuan</th>
+                    <th>PIC Humas</th>
                     <th>Tanggal Awal</th>
                     <th>Tanggal Selesai</th>
                     <th>Deskripsi Kegiatan</th>
@@ -274,6 +299,47 @@
                         <td>{{ $laporan->publikasi?->tahunAkademik?->tahun_akademik ?? '-' }}</td>
                         <td class="fakultas">{{ $laporan->user?->unitKegiatan?->unit_kegiatan ?? ($laporan->pengajuan?->user?->unitKegiatan?->unit_kegiatan ?? 'N/A') }}</td>
                         <td>{{ $laporan->pengajuan?->nama_kegiatan ?? '-' }}</td>
+                        @php
+                            $hasPicSnapshot = is_array($laporan->pic_petugas_snapshot);
+                            $picList = $hasPicSnapshot
+                                ? $laporan->pic_petugas_snapshot
+                                : ($laporan->pengajuan?->pic_petugas ?? []);
+
+                            if (!$hasPicSnapshot && empty($picList) && !empty($laporan->pengajuan?->petugas_ditugaskan)) {
+                                $legacyPicNames = preg_split('/[,;\r\n]+/', $laporan->pengajuan->petugas_ditugaskan);
+                                $picList = array_map(
+                                    fn ($name) => ['nama' => trim($name), 'peran' => ''],
+                                    array_filter($legacyPicNames, fn ($name) => trim($name) !== '')
+                                );
+                            }
+
+                            $picRoleLabels = [
+                                'desain' => 'PIC Desain',
+                                'dokumentasi' => 'PIC Dokumentasi',
+                                'publikasi' => 'PIC Publikasi',
+                                'general' => 'PIC General',
+                            ];
+                        @endphp
+                        <td class="pic-petugas">
+                            @unless($hasPicSnapshot)
+                                <span class="pic-history-note">Penugasan saat ini; histori belum tersedia</span>
+                            @endunless
+                            @forelse($picList as $pic)
+                                @php
+                                    $picName = is_array($pic) ? trim((string) ($pic['nama'] ?? $pic['name'] ?? '')) : trim((string) $pic);
+                                    $picRole = is_array($pic) ? strtolower(trim((string) ($pic['peran'] ?? $pic['role'] ?? ''))) : '';
+                                    $picRoleLabel = $picRoleLabels[$picRole] ?? ($picRole !== '' ? 'PIC ' . ucwords(str_replace(['_', '-'], ' ', $picRole)) : 'PIC');
+                                @endphp
+                                @if($picName !== '')
+                                    <div class="pic-entry">
+                                        <strong>{{ $picName }}</strong><br>
+                                        <small>{{ $picRoleLabel }}</small>
+                                    </div>
+                                @endif
+                            @empty
+                                <span style="color: #888;">{{ $hasPicSnapshot ? 'Tidak ada PIC tercatat' : '-' }}</span>
+                            @endforelse
+                        </td>
                         <td>{{ $laporan->pengajuan?->tgl_awal ? \Carbon\Carbon::parse($laporan->pengajuan->tgl_awal)->locale('id')->translatedFormat('l, d F Y') : '-' }}</td>
                         <td>{{ $laporan->pengajuan?->tgl_selesai ? \Carbon\Carbon::parse($laporan->pengajuan->tgl_selesai)->locale('id')->translatedFormat('l, d F Y') : '-' }}</td>
                         <td>{{ trim(strip_tags($laporan->pengajuan?->deskripsi_kegiatan ?? '')) ?: '-' }}</td>
@@ -297,7 +363,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" style="text-align: center; padding: 25px; color: #666; font-style: italic;">
+                        <td colspan="9" style="text-align: center; padding: 25px; color: #666; font-style: italic;">
                             Tidak ada data laporan kegiatan untuk filter yang dipilih.
                         </td>
                     </tr>

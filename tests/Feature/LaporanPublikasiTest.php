@@ -67,6 +67,96 @@ class LaporanPublikasiTest extends TestCase
         $response->assertDontSee('href="[' . e($url), false);
     }
 
+    public function test_first_report_submission_snapshots_pic_names_and_roles(): void
+    {
+        $user = User::factory()->create(['is_admin' => true]);
+        $pengajuan = $this->createPengajuan($user, [
+            'nama_kegiatan' => 'Kegiatan dengan Snapshot PIC',
+            'pic_petugas' => [
+                [
+                    'nama' => 'Nadia Sari',
+                    'no_wa' => '081234567890',
+                    'peran' => 'dokumentasi',
+                    'catatan' => 'Foto kegiatan',
+                ],
+                [
+                    'nama' => 'Rian Putra',
+                    'no_wa' => '081298765432',
+                    'peran' => 'publikasi',
+                    'catatan' => 'Unggah berita',
+                ],
+            ],
+        ]);
+        $publikasi = Publikasi::create([
+            'user_id' => $user->id,
+            'pengajuan_id' => $pengajuan->id,
+        ]);
+        $laporan = LaporanPublikasi::create([
+            'pengajuan_id' => $pengajuan->id,
+            'user_id' => $user->id,
+            'publikasi_id' => $publikasi->id,
+            'tgl_awal' => $pengajuan->tgl_awal,
+            'tgl_selesai' => $pengajuan->tgl_selesai,
+        ]);
+
+        $response = $this->actingAs($user)->put(route('publikasi.update', $publikasi), [
+            'upload_laporan' => 'Laporan kegiatan sudah selesai.',
+        ]);
+        $response->assertRedirect(route('publikasi.index'));
+
+        $snapshot = $laporan->fresh()->pic_petugas_snapshot;
+        $this->assertSame([
+            ['nama' => 'Nadia Sari', 'peran' => 'dokumentasi'],
+            ['nama' => 'Rian Putra', 'peran' => 'publikasi'],
+        ], $snapshot);
+
+        $pengajuan->update([
+            'pic_petugas' => [['nama' => 'PIC Pengganti', 'peran' => 'general']],
+        ]);
+
+        $reportResponse = $this->actingAs($user)->get(route('laporan-publikasi.show'));
+        $reportResponse->assertOk();
+        $reportResponse->assertSee('Nadia Sari');
+        $reportResponse->assertSee('PIC Dokumentasi');
+        $reportResponse->assertSee('Rian Putra');
+        $reportResponse->assertSee('PIC Publikasi');
+        $reportResponse->assertDontSee('PIC Pengganti');
+        $reportResponse->assertDontSee('Penugasan saat ini; histori belum tersedia');
+    }
+
+    public function test_legacy_report_shows_current_pic_with_historical_data_notice(): void
+    {
+        $user = User::factory()->create(['is_admin' => true]);
+        $pengajuan = $this->createPengajuan($user, [
+            'nama_kegiatan' => 'Kegiatan Lama tanpa Snapshot',
+            'pic_petugas' => [['nama' => 'PIC Aktif', 'peran' => 'desain']],
+        ]);
+        $publikasi = Publikasi::create([
+            'user_id' => $user->id,
+            'pengajuan_id' => $pengajuan->id,
+            'upload_laporan' => 'Laporan lama yang belum memiliki snapshot.',
+        ]);
+        $laporan = LaporanPublikasi::create([
+            'pengajuan_id' => $pengajuan->id,
+            'user_id' => $user->id,
+            'publikasi_id' => $publikasi->id,
+            'tgl_awal' => $pengajuan->tgl_awal,
+            'tgl_selesai' => $pengajuan->tgl_selesai,
+        ]);
+
+        $updateResponse = $this->actingAs($user)->put(route('publikasi.update', $publikasi), [
+            'upload_laporan' => 'Laporan lama yang belum memiliki snapshot.',
+        ]);
+        $updateResponse->assertRedirect(route('publikasi.index'));
+        $this->assertNull($laporan->fresh()->pic_petugas_snapshot);
+
+        $response = $this->actingAs($user)->get(route('laporan-publikasi.show'));
+
+        $response->assertOk();
+        $response->assertSee('PIC Aktif');
+        $response->assertSee('Penugasan saat ini; histori belum tersedia');
+    }
+
     private function createPengajuan(User $user, array $overrides = []): Pengajuan
     {
         return Pengajuan::create(array_merge([

@@ -145,6 +145,11 @@ class PublikasiController extends Controller
      */
     public function update(PublikasiRequest $request, Publikasi $publikasi)
     {
+        $wasUnreported = $publikasi->isBelumDilaporkan();
+        $hadReportContent = filled($publikasi->upload_laporan)
+            || filled($publikasi->link_dokumentasi)
+            || filled($publikasi->link_publikasi)
+            || !empty($publikasi->dokumentasi_files_array);
         $data = $request->only([
             'tahun_akademik_id',
         ]);
@@ -255,7 +260,7 @@ class PublikasiController extends Controller
         $publikasi->update($data);
 
         if ($publikasi->pengajuan_id) {
-            $publikasi->laporanPublikasi()->firstOrCreate(
+            $laporanPublikasi = $publikasi->laporanPublikasi()->firstOrCreate(
                 [],
                 [
                     'user_id' => $publikasi->user_id ?? auth()->id(),
@@ -264,6 +269,49 @@ class PublikasiController extends Controller
                     'tgl_selesai' => $publikasi->pengajuan?->tgl_selesai,
                 ]
             );
+
+            $hasReportContent = filled($publikasi->upload_laporan)
+                || filled($publikasi->link_dokumentasi)
+                || filled($publikasi->link_publikasi)
+                || !empty($publikasi->dokumentasi_files_array);
+
+            if (
+                $wasUnreported
+                && !$hadReportContent
+                && ($hasReportContent || !$publikasi->isBelumDilaporkan())
+                && $laporanPublikasi->pic_petugas_snapshot === null
+            ) {
+                $pengajuan = $publikasi->pengajuan;
+                $picPetugas = $pengajuan?->pic_petugas ?? [];
+
+                if (empty($picPetugas) && !empty($pengajuan?->petugas_ditugaskan)) {
+                    $names = preg_split('/[,;\r\n]+/', $pengajuan->petugas_ditugaskan);
+                    $picPetugas = array_map(
+                        fn ($name) => ['nama' => trim($name), 'peran' => ''],
+                        array_filter($names, fn ($name) => trim($name) !== '')
+                    );
+                }
+
+                $laporanPublikasi->pic_petugas_snapshot = array_values(array_filter(array_map(
+                    function ($pic) {
+                        if (!is_array($pic)) {
+                            return null;
+                        }
+
+                        $name = trim((string) ($pic['nama'] ?? $pic['name'] ?? ''));
+                        if ($name === '') {
+                            return null;
+                        }
+
+                        return [
+                            'nama' => $name,
+                            'peran' => trim((string) ($pic['peran'] ?? $pic['role'] ?? '')),
+                        ];
+                    },
+                    is_array($picPetugas) ? $picPetugas : []
+                )));
+                $laporanPublikasi->save();
+            }
         }
 
         $toastMsg = auth()->user()->is_admin 
