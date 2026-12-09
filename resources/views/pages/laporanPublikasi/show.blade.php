@@ -304,6 +304,11 @@
                                 ? $laporan->pic_petugas_snapshot
                                 : ($laporan->pengajuan?->pic_petugas ?? []);
 
+                            if (!is_array($picList)) {
+                                $decodedPicList = json_decode((string) $picList, true);
+                                $picList = is_array($decodedPicList) ? $decodedPicList : [];
+                            }
+
                             if (!$hasPicSnapshot && empty($picList) && !empty($laporan->pengajuan?->petugas_ditugaskan)) {
                                 $legacyPicNames = preg_split('/[,;\r\n]+/', $laporan->pengajuan->petugas_ditugaskan);
                                 $picList = array_map(

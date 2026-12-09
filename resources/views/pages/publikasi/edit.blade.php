@@ -172,6 +172,11 @@
                                             ? $savedPicSnapshot
                                             : ($pengajuan?->pic_petugas ?? []);
 
+                                        if (!is_array($picReportEntries)) {
+                                            $decodedPicEntries = json_decode((string) $picReportEntries, true);
+                                            $picReportEntries = is_array($decodedPicEntries) ? $decodedPicEntries : [];
+                                        }
+
                                         if (empty($picReportEntries) && !empty($pengajuan?->petugas_ditugaskan)) {
                                             $legacyPicNames = preg_split('/[,;\r\n]+/', $pengajuan->petugas_ditugaskan);
                                             $picReportEntries = array_map(
