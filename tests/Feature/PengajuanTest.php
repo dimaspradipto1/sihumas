@@ -681,11 +681,23 @@ class PengajuanTest extends TestCase
         $this->actingAs($user)->post(route('pengajuan.store'), $payload)->assertRedirect(route('pengajuan.index'));
         // Simulasi klik submit berulang dengan token sama
         $this->actingAs($user)->post(route('pengajuan.store'), $payload)->assertRedirect(route('pengajuan.index'));
-        // Simulasi submit ulang identik dalam 30 detik meski tanpa token sama
-        $payload['submission_token'] = (string) \Illuminate\Support\Str::uuid();
-        $this->actingAs($user)->post(route('pengajuan.store'), $payload)->assertRedirect(route('pengajuan.index'));
 
+        // Simulasi submit ulang data yang sama persis dengan token berbeda -> harus ditolak & diberi warning lokasi data
+        $payload['submission_token'] = (string) \Illuminate\Support\Str::uuid();
+        $dupResp = $this->actingAs($user)->from(route('pengajuan.create'))->post(route('pengajuan.store'), $payload);
+        $dupResp->assertRedirect(route('pengajuan.create'));
+        $dupResp->assertSessionHas('duplicate_pengajuan');
+
+        $existing = Pengajuan::where('user_id', $user->id)->where('judul_kegiatan', 'Monev LPPM Anti Duplikat')->firstOrFail();
         $this->assertEquals(1, Pengajuan::where('user_id', $user->id)->where('judul_kegiatan', 'Monev LPPM Anti Duplikat')->count());
+        $this->assertEquals($existing->id, session('duplicate_pengajuan')['id']);
+        $this->assertEquals(route('pengajuan.show', $existing->id), session('duplicate_pengajuan')['show_url']);
+
+        // Halaman create menampilkan warning info beserta lokasi/link data yang sudah ada
+        $createPage = $this->actingAs($user)->get(route('pengajuan.create'));
+        $createPage->assertStatus(200);
+        $createPage->assertSee('Data Pengajuan Sudah Ada');
+        $createPage->assertSee(route('pengajuan.show', $existing->id));
     }
 }
 

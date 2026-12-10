@@ -117,22 +117,60 @@ class PengajuanController extends Controller
             }
         }
 
+        $user = auth()->user();
+        $unitKegiatanVal = !empty($data['unit_kegiatan'])
+            ? $data['unit_kegiatan']
+            : ($user?->unitKegiatan?->unit_kegiatan ?? ($user?->fakultas ?? '-'));
+
         $isFlexibleSchedule = in_array($data['nama_kegiatan'] ?? '', ['Desain', 'Publikasi', 'Desain dan Publikasi'], true);
         $tglSelesai = !empty($data['tgl_selesai']) ? $data['tgl_selesai'] : $data['tgl_awal'];
         $jamKegiatan = !$isFlexibleSchedule && !empty($data['jam_kegiatan']) ? $data['jam_kegiatan'] : ($data['jam_kegiatan'] ?? null);
+        $waktuSelesai = !$isFlexibleSchedule && !empty($data['waktu_selesai']) ? $data['waktu_selesai'] : ($data['waktu_selesai'] ?? null);
+        $tempatKegiatan = !$isFlexibleSchedule && !empty($data['tempat_kegiatan']) ? $data['tempat_kegiatan'] : ($data['tempat_kegiatan'] ?? null);
+        $cleanDeskripsi = Pengajuan::cleanRichText($data['deskripsi_kegiatan'] ?? null);
 
-        $recentDuplicate = Pengajuan::where('user_id', auth()->id())
+        // Cek apakah pengajuan dengan seluruh data identik sudah ada (kecuali yang sudah ditolak)
+        $existingDuplicate = Pengajuan::where('user_id', auth()->id())
+            ->where('status', '!=', 'ditolak')
             ->where('nama_kegiatan', $data['nama_kegiatan'])
             ->where('judul_kegiatan', $data['judul_kegiatan'])
-            ->where('tgl_awal', $data['tgl_awal'])
-            ->where('tgl_selesai', $tglSelesai)
-            ->when($jamKegiatan !== null, fn($q) => $q->where('jam_kegiatan', $jamKegiatan), fn($q) => $q->whereNull('jam_kegiatan'))
-            ->where('created_at', '>=', now()->subSeconds(30))
-            ->exists();
+            ->whereDate('tgl_awal', $data['tgl_awal'])
+            ->whereDate('tgl_selesai', $tglSelesai)
+            ->where('unit_kegiatan', $unitKegiatanVal)
+            ->when($jamKegiatan !== null && $jamKegiatan !== '', fn($q) => $q->where('jam_kegiatan', $jamKegiatan), fn($q) => $q->whereNull('jam_kegiatan'))
+            ->when($waktuSelesai !== null && $waktuSelesai !== '', fn($q) => $q->where('waktu_selesai', $waktuSelesai), fn($q) => $q->whereNull('waktu_selesai'))
+            ->when($tempatKegiatan !== null && $tempatKegiatan !== '', fn($q) => $q->where('tempat_kegiatan', $tempatKegiatan), fn($q) => $q->whereNull('tempat_kegiatan'))
+            ->when($cleanDeskripsi !== null && $cleanDeskripsi !== '', fn($q) => $q->where('deskripsi_kegiatan', $cleanDeskripsi), fn($q) => $q->where(function ($sub) {
+                $sub->whereNull('deskripsi_kegiatan')->orWhere('deskripsi_kegiatan', '');
+            }))
+            ->latest('id')
+            ->first();
 
-        if ($recentDuplicate) {
-            Alert::info('Info', 'Pengajuan yang sama baru saja dikirim.')->toToast()->autoclose(3000)->timerProgressBar();
-            return redirect()->route('pengajuan.index');
+        if ($existingDuplicate) {
+            Carbon::setLocale('id');
+            $tglAwalFmt = Carbon::parse($existingDuplicate->tgl_awal)->translatedFormat('d M Y');
+            $tglSelesaiFmt = Carbon::parse($existingDuplicate->tgl_selesai ?? $existingDuplicate->tgl_awal)->translatedFormat('d M Y');
+            $statusUpper = strtoupper((string) $existingDuplicate->status);
+
+            session()->flash('duplicate_pengajuan', [
+                'id' => $existingDuplicate->id,
+                'judul_kegiatan' => $existingDuplicate->nama_kegiatan_display,
+                'nama_kegiatan' => $existingDuplicate->nama_kegiatan,
+                'unit_kegiatan' => $existingDuplicate->unit_kegiatan,
+                'status' => $statusUpper,
+                'tgl_awal' => $tglAwalFmt,
+                'tgl_selesai' => $tglSelesaiFmt,
+                'created_at' => $existingDuplicate->created_at?->format('d M Y H:i') ?? '-',
+                'show_url' => route('pengajuan.show', $existingDuplicate->id),
+                'index_url' => route('pengajuan.index'),
+            ]);
+
+            Alert::warning(
+                'Data Sudah Ada!',
+                "Pengajuan \"{$existingDuplicate->nama_kegiatan_display}\" dengan data yang sama persis sudah terdaftar (ID #{$existingDuplicate->id}, Status: {$statusUpper})."
+            )->persistent(true, false);
+
+            return redirect()->back()->withInput($request->except('submission_token', 'upload_file', 'upload_png'));
         }
 
         $uploadFilePath = null;
@@ -145,14 +183,6 @@ class PengajuanController extends Controller
             $uploadPngPath = $request->file('upload_png')->store('pengajuan/images', 'public');
         }
 
-        $user = auth()->user();
-        $unitKegiatanVal = !empty($data['unit_kegiatan'])
-            ? $data['unit_kegiatan']
-            : ($user?->unitKegiatan?->unit_kegiatan ?? ($user?->fakultas ?? '-'));
-
-        $waktuSelesai = !$isFlexibleSchedule && !empty($data['waktu_selesai']) ? $data['waktu_selesai'] : ($data['waktu_selesai'] ?? null);
-        $tempatKegiatan = !$isFlexibleSchedule && !empty($data['tempat_kegiatan']) ? $data['tempat_kegiatan'] : ($data['tempat_kegiatan'] ?? null);
-
         $pengajuan = Pengajuan::create([
             'user_id'           => auth()->id(),
             'nama_kegiatan'     => $data['nama_kegiatan'],
@@ -161,7 +191,7 @@ class PengajuanController extends Controller
             'tgl_selesai'       => $tglSelesai,
             'jam_kegiatan'      => $jamKegiatan,
             'waktu_selesai'     => $waktuSelesai,
-            'deskripsi_kegiatan' => Pengajuan::cleanRichText($data['deskripsi_kegiatan'] ?? null),
+            'deskripsi_kegiatan' => $cleanDeskripsi,
             'perlengkapan'      => !$isFlexibleSchedule ? Pengajuan::cleanRichText($data['perlengkapan'] ?? null) : null,
             'link_zoom'         => !$isFlexibleSchedule ? ($data['link_zoom'] ?? null) : null,
             'unit_kegiatan'     => $unitKegiatanVal,

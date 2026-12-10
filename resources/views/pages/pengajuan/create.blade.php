@@ -30,9 +30,37 @@
         <div class="row">
             <div class="col-12 mb-4">
                 <div class="card border-0 shadow components-section">
+                    @if (session('duplicate_pengajuan'))
+                        @php $dup = session('duplicate_pengajuan'); @endphp
+                        <div class="alert alert-warning border-start border-4 border-warning shadow-sm m-3 mb-0" role="alert">
+                            <div class="d-flex align-items-start gap-2">
+                                <i class="fa-solid fa-triangle-exclamation fs-4 text-warning mt-1"></i>
+                                <div class="flex-grow-1">
+                                    <h6 class="alert-heading fw-bold mb-1">Data Pengajuan Sudah Ada (Duplikat)</h6>
+                                    <p class="mb-2 small">
+                                        Pengajuan dengan data yang sama persis sudah terdaftar dan tidak dapat disubmit ulang:
+                                    </p>
+                                    <ul class="mb-2 small ps-3">
+                                        <li><strong>Lokasi Data:</strong> Menu <strong>Pengajuan Kegiatan</strong> (ID <strong>#{{ $dup['id'] }}</strong>) &bull; Status: <span class="badge bg-dark text-white">{{ $dup['status'] }}</span></li>
+                                        <li><strong>Nama Kegiatan:</strong> {{ $dup['judul_kegiatan'] }} ({{ $dup['nama_kegiatan'] }})</li>
+                                        <li><strong>Tanggal:</strong> {{ $dup['tgl_awal'] }} s/d {{ $dup['tgl_selesai'] }} &bull; <strong>Disubmit:</strong> {{ $dup['created_at'] }}</li>
+                                    </ul>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <a href="{{ $dup['show_url'] }}" class="btn btn-xs btn-warning text-dark fw-semibold">
+                                            <i class="fa-solid fa-eye me-1"></i> Lihat Pengajuan #{{ $dup['id'] }}
+                                        </a>
+                                        <a href="{{ $dup['index_url'] }}" class="btn btn-xs btn-outline-dark">
+                                            <i class="fa-solid fa-list me-1"></i> Buka Daftar Pengajuan
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
                     <form id="formCreatePengajuan" action="{{ route('pengajuan.store') }}" method="POST" enctype="multipart/form-data">
                         @csrf
-                        <input type="hidden" name="submission_token" value="{{ old('submission_token', (string) \Illuminate\Support\Str::uuid()) }}">
+                        <input type="hidden" name="submission_token" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
 
                         <div class="card-body">
                             <div class="row mb-4">
