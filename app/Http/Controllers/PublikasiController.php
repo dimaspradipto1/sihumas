@@ -9,6 +9,7 @@ use App\Models\TahunAkademik;
 use App\Models\LaporanPublikasi;
 use App\DataTables\PublikasiDataTable;
 use App\Models\Pengajuan;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use RealRashid\SweetAlert\Facades\Alert;
 
@@ -283,23 +284,30 @@ class PublikasiController extends Controller
                 && !$hadReportContent
                 && ($hasReportContent || !$publikasi->isBelumDilaporkan());
 
-            if ($laporanPublikasi->pic_petugas_snapshot === null && ($isFirstReportSubmission || $hasPicLinkContent)) {
+            $hasSnapshotColumn = Schema::hasColumn('laporan_publikasis', 'pic_petugas_snapshot');
+            $hasSnapshotSourceColumn = Schema::hasColumn('laporan_publikasis', 'pic_petugas_snapshot_source');
+
+            if ($hasSnapshotColumn && $laporanPublikasi->pic_petugas_snapshot === null && ($isFirstReportSubmission || $hasPicLinkContent)) {
                 $picSnapshot = $this->buildPicPetugasSnapshot($publikasi->pengajuan);
                 if ($request->has('pic_laporan_links')) {
                     $picSnapshot = $this->attachPicReportLinks($picSnapshot, $submittedPicLinks);
                 }
 
                 $laporanPublikasi->pic_petugas_snapshot = $picSnapshot;
-                $laporanPublikasi->pic_petugas_snapshot_source = $isFirstReportSubmission
-                    ? 'first_submission'
-                    : 'legacy_update';
+                if ($hasSnapshotSourceColumn) {
+                    $laporanPublikasi->pic_petugas_snapshot_source = $isFirstReportSubmission
+                        ? 'first_submission'
+                        : 'legacy_update';
+                }
                 $laporanPublikasi->save();
-            } elseif (is_array($laporanPublikasi->pic_petugas_snapshot) && $request->has('pic_laporan_links')) {
+            } elseif ($hasSnapshotColumn && is_array($laporanPublikasi->pic_petugas_snapshot) && $request->has('pic_laporan_links')) {
                 $laporanPublikasi->pic_petugas_snapshot = $this->attachPicReportLinks(
                     $laporanPublikasi->pic_petugas_snapshot,
                     $submittedPicLinks
                 );
-                $laporanPublikasi->pic_petugas_snapshot_source ??= 'legacy_update';
+                if ($hasSnapshotSourceColumn) {
+                    $laporanPublikasi->pic_petugas_snapshot_source ??= 'legacy_update';
+                }
                 $laporanPublikasi->save();
             }
         }
