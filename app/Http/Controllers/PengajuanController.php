@@ -20,6 +20,8 @@ use RealRashid\SweetAlert\Facades\Alert;
 use App\Models\Setting;
 use App\Services\WhatsAppService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class PengajuanController extends Controller
@@ -105,6 +107,34 @@ class PengajuanController extends Controller
     {
         $data = $request->validated();
 
+        // Cegah double/triple submit dari klik berulang saat proses kirim email di server
+        $submissionToken = trim((string) $request->input('submission_token', ''));
+        if ($submissionToken !== '') {
+            $tokenKey = 'pengajuan_submit_' . auth()->id() . '_' . $submissionToken;
+            if (!Cache::add($tokenKey, true, now()->addMinutes(5))) {
+                Alert::info('Info', 'Pengajuan sudah diproses sebelumnya.')->toToast()->autoclose(3000)->timerProgressBar();
+                return redirect()->route('pengajuan.index');
+            }
+        }
+
+        $isFlexibleSchedule = in_array($data['nama_kegiatan'] ?? '', ['Desain', 'Publikasi', 'Desain dan Publikasi'], true);
+        $tglSelesai = !empty($data['tgl_selesai']) ? $data['tgl_selesai'] : $data['tgl_awal'];
+        $jamKegiatan = !$isFlexibleSchedule && !empty($data['jam_kegiatan']) ? $data['jam_kegiatan'] : ($data['jam_kegiatan'] ?? null);
+
+        $recentDuplicate = Pengajuan::where('user_id', auth()->id())
+            ->where('nama_kegiatan', $data['nama_kegiatan'])
+            ->where('judul_kegiatan', $data['judul_kegiatan'])
+            ->where('tgl_awal', $data['tgl_awal'])
+            ->where('tgl_selesai', $tglSelesai)
+            ->when($jamKegiatan !== null, fn($q) => $q->where('jam_kegiatan', $jamKegiatan), fn($q) => $q->whereNull('jam_kegiatan'))
+            ->where('created_at', '>=', now()->subSeconds(30))
+            ->exists();
+
+        if ($recentDuplicate) {
+            Alert::info('Info', 'Pengajuan yang sama baru saja dikirim.')->toToast()->autoclose(3000)->timerProgressBar();
+            return redirect()->route('pengajuan.index');
+        }
+
         $uploadFilePath = null;
         if ($request->hasFile('upload_file')) {
             $uploadFilePath = $request->file('upload_file')->store('pengajuan/files', 'public');
@@ -120,9 +150,6 @@ class PengajuanController extends Controller
             ? $data['unit_kegiatan']
             : ($user?->unitKegiatan?->unit_kegiatan ?? ($user?->fakultas ?? '-'));
 
-        $isFlexibleSchedule = in_array($data['nama_kegiatan'] ?? '', ['Desain', 'Publikasi', 'Desain dan Publikasi'], true);
-        $tglSelesai = !empty($data['tgl_selesai']) ? $data['tgl_selesai'] : $data['tgl_awal'];
-        $jamKegiatan = !$isFlexibleSchedule && !empty($data['jam_kegiatan']) ? $data['jam_kegiatan'] : ($data['jam_kegiatan'] ?? null);
         $waktuSelesai = !$isFlexibleSchedule && !empty($data['waktu_selesai']) ? $data['waktu_selesai'] : ($data['waktu_selesai'] ?? null);
         $tempatKegiatan = !$isFlexibleSchedule && !empty($data['tempat_kegiatan']) ? $data['tempat_kegiatan'] : ($data['tempat_kegiatan'] ?? null);
 
@@ -176,8 +203,12 @@ class PengajuanController extends Controller
         }
 
         // Kirim email setelah pengajuan berhasil
-        Mail::to($emailTujuan)
-            ->send(new PengajuanSubmitted($pengajuan));
+        try {
+            Mail::to($emailTujuan)
+                ->send(new PengajuanSubmitted($pengajuan));
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email pengajuan: ' . $e->getMessage());
+        }
 
 
         // Kirim notifikasi WhatsApp (Manual Redirect) ke seluruh nomor WA admin yang aktif

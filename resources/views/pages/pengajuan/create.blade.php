@@ -30,8 +30,9 @@
         <div class="row">
             <div class="col-12 mb-4">
                 <div class="card border-0 shadow components-section">
-                    <form action="{{ route('pengajuan.store') }}" method="POST" enctype="multipart/form-data">
+                    <form id="formCreatePengajuan" action="{{ route('pengajuan.store') }}" method="POST" enctype="multipart/form-data">
                         @csrf
+                        <input type="hidden" name="submission_token" value="{{ old('submission_token', (string) \Illuminate\Support\Str::uuid()) }}">
 
                         <div class="card-body">
                             <div class="row mb-4">
@@ -314,8 +315,7 @@
                                 </div>
                             </div>
 
-                            <button class="btn btn-gray-800 d-inline-flex align-items-center me-2 aria-haspopup="true"
-                                aria-expanded="false">
+                            <button type="submit" id="btnSubmitPengajuan" class="btn btn-gray-800 d-inline-flex align-items-center me-2">
                                 <svg class="icon icon-xs me-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                                     xmlns="http://www.w3.org/2000/svg">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -336,6 +336,22 @@
 
     @push('scripts')
         <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const formCreate = document.getElementById('formCreatePengajuan');
+                const btnSubmit = document.getElementById('btnSubmitPengajuan');
+                if (formCreate && btnSubmit) {
+                    formCreate.addEventListener('submit', function (e) {
+                        if (formCreate.dataset.submitting === '1') {
+                            e.preventDefault();
+                            return false;
+                        }
+                        formCreate.dataset.submitting = '1';
+                        btnSubmit.disabled = true;
+                        btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Menyimpan...';
+                    });
+                }
+            });
+
             function formatFileSize(bytes) {
                 if (bytes < 1024) return bytes + ' B';
                 if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';

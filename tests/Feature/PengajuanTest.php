@@ -660,5 +660,32 @@ class PengajuanTest extends TestCase
         $dtResp->assertStatus(200);
         $this->assertStringContainsString('PIC MC / PROTOKOL:', json_encode($dtResp->json(), JSON_UNESCAPED_SLASHES));
     }
+
+    public function test_duplicate_submit_is_prevented_by_token_and_recent_guard(): void
+    {
+        $user = User::factory()->create(['is_admin' => false, 'is_humas' => false, 'is_users' => true]);
+        $token = (string) \Illuminate\Support\Str::uuid();
+
+        $payload = [
+            'submission_token' => $token,
+            'nama_kegiatan' => 'Dokumentasi',
+            'judul_kegiatan' => 'Monev LPPM Anti Duplikat',
+            'tgl_awal' => now()->addDays(2)->toDateString(),
+            'tgl_selesai' => now()->addDays(2)->toDateString(),
+            'jam_kegiatan' => '14:00',
+            'waktu_selesai' => '17:00',
+            'tempat_kegiatan' => 'Ruang Rapat',
+            'deskripsi_kegiatan' => 'Dokumentasi monev LPPM',
+        ];
+
+        $this->actingAs($user)->post(route('pengajuan.store'), $payload)->assertRedirect(route('pengajuan.index'));
+        // Simulasi klik submit berulang dengan token sama
+        $this->actingAs($user)->post(route('pengajuan.store'), $payload)->assertRedirect(route('pengajuan.index'));
+        // Simulasi submit ulang identik dalam 30 detik meski tanpa token sama
+        $payload['submission_token'] = (string) \Illuminate\Support\Str::uuid();
+        $this->actingAs($user)->post(route('pengajuan.store'), $payload)->assertRedirect(route('pengajuan.index'));
+
+        $this->assertEquals(1, Pengajuan::where('user_id', $user->id)->where('judul_kegiatan', 'Monev LPPM Anti Duplikat')->count());
+    }
 }
 
