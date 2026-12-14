@@ -48,6 +48,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css">
 
+    {{-- Flatpickr CSS (Time Picker 24 Jam) --}}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
     <style>
         /* Pastikan scroll horizontal DataTables HANYA berada di bawah tabel dan header tidak memiliki scrollbar */
         div.dataTables_scrollHead,
@@ -464,6 +467,22 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ckeditor/4.16.2/ckeditor.js"></script>
     {{-- Select2 JS --}}
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    {{-- Flatpickr JS (Time Picker 24 Jam) --}}
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof flatpickr === 'function') {
+                flatpickr('input.time-24h', {
+                    enableTime: true,
+                    noCalendar: true,
+                    dateFormat: 'H:i',
+                    time_24hr: true,
+                    allowInput: true,
+                    minuteIncrement: 1
+                });
+            }
+        });
+    </script>
 
     @stack('scripts')
     @stack('style')

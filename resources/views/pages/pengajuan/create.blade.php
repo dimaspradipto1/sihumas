@@ -134,8 +134,9 @@
                                         <div class="col-md-6" id="wrapper_jam_kegiatan">
                                             <div class="mb-4 mb-md-0">
                                                 <label for="jam_kegiatan" class="text-capitalize">jam kegiatan</label>
-                                                <input type="time" name="jam_kegiatan" id="jam_kegiatan" class="form-control"
-                                                    value="{{ old('jam_kegiatan') }}">
+                                                <input type="text" name="jam_kegiatan" id="jam_kegiatan" class="form-control time-24h"
+                                                    value="{{ old('jam_kegiatan') }}" placeholder="HH:MM (24 jam)" autocomplete="off"
+                                                    pattern="^([01]\d|2[0-3]):[0-5]\d$">
                                             </div>
                                         </div>
                                     </div>
@@ -154,8 +155,9 @@
                                         <div class="col-md-6">
                                             <div class="mb-4 mb-md-0">
                                                 <label for="waktu_selesai" class="text-capitalize">waktu selesai</label>
-                                                <input type="time" name="waktu_selesai" id="waktu_selesai" class="form-control"
-                                                    value="{{ old('waktu_selesai') }}">
+                                                <input type="text" name="waktu_selesai" id="waktu_selesai" class="form-control time-24h"
+                                                    value="{{ old('waktu_selesai') }}" placeholder="HH:MM (24 jam)" autocomplete="off"
+                                                    pattern="^([01]\d|2[0-3]):[0-5]\d$">
                                             </div>
                                         </div>
                                     </div>

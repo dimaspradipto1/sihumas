@@ -74,8 +74,9 @@
 
                                     <div class="mb-4">
                                         <label for="jam_kegiatan" class="text-uppercase">jam kegiatan</label>
-                                        <input type="time" name="jam_kegiatan" class="form-control"
-                                            value="{{ old('jam_kegiatan', $pengajuan->jam_kegiatan) }}">
+                                        <input type="text" name="jam_kegiatan" class="form-control time-24h"
+                                            value="{{ old('jam_kegiatan', $pengajuan->jam_kegiatan ? substr($pengajuan->jam_kegiatan, 0, 5) : '') }}"
+                                            placeholder="HH:MM (24 jam)" autocomplete="off" pattern="^([01]\d|2[0-3]):[0-5]\d$">
                                     </div>
 
                                     @php

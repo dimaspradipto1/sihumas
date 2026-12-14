@@ -97,8 +97,9 @@
                                     <div class="col-md-6" id="wrapper_jam_kegiatan">
                                         <div class="mb-4 mb-md-0">
                                             <label for="jam_kegiatan" class="text-capitalize">jam kegiatan</label>
-                                            <input type="time" name="jam_kegiatan" id="jam_kegiatan" class="form-control"
-                                                value="{{ old('jam_kegiatan', $pengajuan->jam_kegiatan ? substr($pengajuan->jam_kegiatan, 0, 5) : '') }}">
+                                            <input type="text" name="jam_kegiatan" id="jam_kegiatan" class="form-control time-24h"
+                                                value="{{ old('jam_kegiatan', $pengajuan->jam_kegiatan ? substr($pengajuan->jam_kegiatan, 0, 5) : '') }}"
+                                                placeholder="HH:MM (24 jam)" autocomplete="off" pattern="^([01]\d|2[0-3]):[0-5]\d$">
                                         </div>
                                     </div>
                                 </div>
@@ -115,8 +116,9 @@
                                     <div class="col-md-6">
                                         <div class="mb-4 mb-md-0">
                                             <label for="waktu_selesai" class="text-capitalize">waktu selesai</label>
-                                            <input type="time" name="waktu_selesai" id="waktu_selesai" class="form-control"
-                                                value="{{ old('waktu_selesai', $pengajuan->waktu_selesai ? substr($pengajuan->waktu_selesai, 0, 5) : '') }}">
+                                            <input type="text" name="waktu_selesai" id="waktu_selesai" class="form-control time-24h"
+                                                value="{{ old('waktu_selesai', $pengajuan->waktu_selesai ? substr($pengajuan->waktu_selesai, 0, 5) : '') }}"
+                                                placeholder="HH:MM (24 jam)" autocomplete="off" pattern="^([01]\d|2[0-3]):[0-5]\d$">
                                         </div>
                                     </div>
                                 </div>
@@ -407,13 +409,17 @@
                                                                             <label for="jam_kegiatan" class="form-label small text-muted mb-1 fw-bold">
                                                                                 <i class="fa-regular fa-clock me-1 text-primary"></i> Jam Mulai (WIB)
                                                                             </label>
-                                                                            <input type="time" name="jam_kegiatan" id="jam_kegiatan" class="form-control form-control-sm" value="{{ $pengajuan->jam_kegiatan ? substr($pengajuan->jam_kegiatan, 0, 5) : '' }}">
+                                                                            <input type="text" name="jam_kegiatan" id="jam_kegiatan" class="form-control form-control-sm time-24h"
+                                                                                value="{{ $pengajuan->jam_kegiatan ? substr($pengajuan->jam_kegiatan, 0, 5) : '' }}"
+                                                                                placeholder="HH:MM (24 jam)" autocomplete="off" pattern="^([01]\d|2[0-3]):[0-5]\d$">
                                                                         </div>
                                                                         <div class="col-12 col-sm-6">
                                                                             <label for="waktu_selesai" class="form-label small text-muted mb-1 fw-bold">
                                                                                 <i class="fa-regular fa-clock me-1 text-success"></i> Waktu Selesai (WIB)
                                                                             </label>
-                                                                            <input type="time" name="waktu_selesai" id="waktu_selesai" class="form-control form-control-sm" value="{{ $pengajuan->waktu_selesai ? substr($pengajuan->waktu_selesai, 0, 5) : '' }}">
+                                                                            <input type="text" name="waktu_selesai" id="waktu_selesai" class="form-control form-control-sm time-24h"
+                                                                                value="{{ $pengajuan->waktu_selesai ? substr($pengajuan->waktu_selesai, 0, 5) : '' }}"
+                                                                                placeholder="HH:MM (24 jam)" autocomplete="off" pattern="^([01]\d|2[0-3]):[0-5]\d$">
                                                                         </div>
                                                                     </div>
                                                                 </div>
