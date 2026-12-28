@@ -112,4 +112,42 @@ class SimKinerjaIntegrationTest extends TestCase
                 && str_contains($request['uraian_tugas'], 'Wisuda Sarjana UIS');
         });
     }
+
+    public function test_desain_report_with_link_desain_sends_activity_log_to_simkinerja(): void
+    {
+        Config::set('services.simkinerja.url', 'https://simkinerja.uisbatam.com');
+        Config::set('services.simkinerja.api_key', 'test-api-key-123');
+
+        Http::fake([
+            'https://simkinerja.uisbatam.com/api/v1/integrations/kegiatan-harian' => Http::response(['status' => 'ok'], 200),
+        ]);
+
+        $humas = User::factory()->create(['is_admin' => false, 'is_humas' => true, 'email' => 'andi.desain@uis.ac.id']);
+        $pengajuan = Pengajuan::create([
+            'user_id' => $humas->id,
+            'unit_kegiatan' => 'BAAK',
+            'nama_kegiatan' => 'Desain',
+            'judul_kegiatan' => 'Flyer Seminar Nasional',
+            'tgl_awal' => now()->toDateString(),
+            'tgl_selesai' => now()->toDateString(),
+            'status' => 'diterima',
+            'petugas_ditugaskan' => $humas->name,
+            'pic_petugas' => [['nama' => $humas->name, 'no_wa' => '081234567890', 'peran' => 'desain']],
+        ]);
+
+        $publikasi = Publikasi::create([
+            'pengajuan_id' => $pengajuan->id,
+            'user_id' => $humas->id,
+        ]);
+
+        $this->actingAs($humas)->put(route('publikasi.update', $publikasi->id), [
+            'link_desain' => 'https://drive.google.com/file/d/desain123/view',
+        ])->assertRedirect(route('publikasi.index'));
+
+        Http::assertSentCount(1);
+        Http::assertSent(function (HttpRequest $request) use ($humas) {
+            return $request['user_identifier'] === $humas->email
+                && str_contains($request['uraian_tugas'], 'Flyer Seminar Nasional');
+        });
+    }
 }

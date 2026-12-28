@@ -117,6 +117,8 @@ class PublikasiController extends Controller
             'tgl_selesai' => $pengajuan?->tgl_selesai,
         ]);
 
+        SimKinerjaService::logPelaporan($publikasi, auth()->user());
+
         Alert::success('Success, Data Successfully added')->toToast()->autoclose();
         return redirect()->route('publikasi.index');
     }
@@ -279,6 +281,7 @@ class PublikasiController extends Controller
             $hasReportContent = filled($publikasi->upload_laporan)
                 || filled($publikasi->link_dokumentasi)
                 || filled($publikasi->link_publikasi)
+                || filled($publikasi->pengajuan?->link_desain)
                 || !empty($publikasi->dokumentasi_files_array)
                 || $hasPicLinkContent;
             $isFirstReportSubmission = $wasUnreported
