@@ -31,4 +31,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'simkinerja' => [
+        'url' => env('SIMKINERJA_URL', 'https://simkinerja.uisbatam.com'),
+        'sso_secret' => env('UIS_SSO_SECRET'),
+        'api_key' => env('SIMKINERJA_API_KEY'),
+    ],
+
 ];

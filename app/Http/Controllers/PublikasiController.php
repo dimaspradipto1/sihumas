@@ -9,6 +9,7 @@ use App\Models\TahunAkademik;
 use App\Models\LaporanPublikasi;
 use App\DataTables\PublikasiDataTable;
 use App\Models\Pengajuan;
+use App\Services\SimKinerjaService;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use RealRashid\SweetAlert\Facades\Alert;
@@ -312,6 +313,10 @@ class PublikasiController extends Controller
             }
         }
 
+        if (!empty($hasReportContent)) {
+            SimKinerjaService::logPelaporan($publikasi, auth()->user());
+        }
+
         $toastMsg = auth()->user()->is_admin 
             ? 'Laporan kegiatan berhasil diperbarui' 
             : 'Laporan kegiatan berhasil dikirim dan menunggu validasi Admin';
@@ -397,6 +402,10 @@ class PublikasiController extends Controller
             'perlu_revisi' => 'dikembalikan untuk revisi ke PIC Humas',
             default => 'diatur ke menunggu validasi',
         };
+
+        if ($statusValidasi === 'disetujui') {
+            SimKinerjaService::logValidasi($publikasi, auth()->user());
+        }
 
         Alert::success('Berhasil', "Status pelaporan kegiatan berhasil diperbarui menjadi {$statusText}.")->toToast()->autoclose(3500);
         return back();

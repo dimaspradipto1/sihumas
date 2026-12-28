@@ -18,6 +18,7 @@ use App\DataTables\PengajuanDataTable;
 use App\Http\Requests\PengajuanRequest;
 use RealRashid\SweetAlert\Facades\Alert;
 use App\Models\Setting;
+use App\Services\SimKinerjaService;
 use App\Services\WhatsAppService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -438,6 +439,10 @@ class PengajuanController extends Controller
 
             unset($data['pic_nama'], $data['pic_no_wa'], $data['pic_peran'], $data['pic_catatan']);
             $pengajuan->update($data);
+
+            if ($pengajuan->status === 'diterima') {
+                SimKinerjaService::logVerifikasiPengajuan($pengajuan, auth()->user());
+            }
 
             // Generate link WhatsApp untuk setiap PIC yang memiliki nomor WA
             $waPicList = [];

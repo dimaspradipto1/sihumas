@@ -15,6 +15,7 @@ use App\Http\Controllers\LaporanPublikasiController;
 use App\Http\Controllers\KotakMasukPengajuanController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\BackupController;
+use App\Http\Controllers\SsoCallbackController;
 
 /*
 |--------------------------------------------------------------------------
@@ -36,6 +37,8 @@ Route::controller(LoginController::class)->group(function () {
     Route::post('/loginproses', 'loginproses')->name('loginproses');
     Route::get('/logout', 'logout')->name('logout');
 });
+
+Route::get('/sso/callback', [SsoCallbackController::class, 'handle'])->name('sso.callback');
 
 
 Route::middleware(['auth', 'checkrole'])->group(function () { 
