@@ -71,13 +71,17 @@ class SimKinerjaService
 
         $waktuMulai = !empty($pengajuan?->jam_kegiatan) ? substr((string) $pengajuan->jam_kegiatan, 0, 5) : now()->format('H:i');
         $waktuSelesai = !empty($pengajuan?->waktu_selesai) ? substr((string) $pengajuan->waktu_selesai, 0, 5) : now()->format('H:i');
+        $tanggalPelaksanaan = !empty($pengajuan?->tgl_awal)
+            ? \Carbon\Carbon::parse($pengajuan->tgl_awal)->format('Y-m-d')
+            : now()->format('Y-m-d');
 
         self::logKegiatanHarian([
             'user_identifier' => $actor->email,
+            'user_name' => $actor->name,
             'uraian_tugas' => "Pelaporan {$jenis} - {$judul}",
             'external_ref' => "sihumas-pelaporan-{$publikasi->id}-user-{$actor->id}",
             'kategori' => 'Rutinitas',
-            'tanggal' => now()->format('Y-m-d'),
+            'tanggal' => $tanggalPelaksanaan,
             'waktu_mulai' => $waktuMulai,
             'waktu_selesai' => $waktuSelesai,
             'url_external' => route('publikasi.show', $target),
@@ -100,6 +104,7 @@ class SimKinerjaService
 
         self::logKegiatanHarian([
             'user_identifier' => $admin->email,
+            'user_name' => $admin->name,
             'uraian_tugas' => "Validasi Pelaporan Humas - {$judul}",
             'external_ref' => "sihumas-validasi-{$publikasi->id}-admin-{$admin->id}",
             'kategori' => 'Rutinitas',
@@ -124,6 +129,7 @@ class SimKinerjaService
 
         self::logKegiatanHarian([
             'user_identifier' => $admin->email,
+            'user_name' => $admin->name,
             'uraian_tugas' => "Verifikasi & Penugasan ({$pengajuan->nama_kegiatan}) - {$judul}",
             'external_ref' => "sihumas-verifikasi-{$pengajuan->id}-admin-{$admin->id}",
             'kategori' => 'Rutinitas',

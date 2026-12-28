@@ -44,9 +44,9 @@ class SimKinerjaIntegrationTest extends TestCase
         $this->assertAuthenticatedAs($user);
 
         // 2. Replay attack dengan nonce yang sama harus ditolak
-        auth()->logout();
+        $this->get(route('logout'));
         $replayResp = $this->get(route('sso.callback', ['token' => $token]));
-        $replayResp->assertRedirect('/login');
+        $replayResp->assertStatus(403)->assertSee('Token SSO sudah pernah digunakan.');
         $this->assertGuest();
 
         // 3. Signature salah harus ditolak
@@ -56,7 +56,7 @@ class SimKinerjaIntegrationTest extends TestCase
             'nonce' => 'nonce-' . uniqid(),
         ], 'wrong-secret');
         $badResp = $this->get(route('sso.callback', ['token' => $badToken]));
-        $badResp->assertRedirect('/login');
+        $badResp->assertStatus(403)->assertSee('Tanda tangan SSO tidak cocok');
         $this->assertGuest();
     }
 
@@ -102,11 +102,13 @@ class SimKinerjaIntegrationTest extends TestCase
         ])->assertRedirect();
 
         Http::assertSentCount(2);
-        Http::assertSent(function (HttpRequest $request) use ($humas) {
+        Http::assertSent(function (HttpRequest $request) use ($humas, $pengajuan) {
             return $request->url() === 'https://simkinerja.uisbatam.com/api/v1/integrations/kegiatan-harian'
                 && $request->hasHeader('X-API-Key', 'test-api-key-123')
                 && $request['source_app'] === 'sihumas'
                 && $request['user_identifier'] === $humas->email
+                && $request['user_name'] === $humas->name
+                && $request['tanggal'] === $pengajuan->tgl_awal
                 && str_contains($request['uraian_tugas'], 'Wisuda Sarjana UIS');
         });
     }
