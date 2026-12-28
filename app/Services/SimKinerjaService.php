@@ -33,6 +33,7 @@ class SimKinerjaService
                 ->withHeaders([
                     'X-API-Key' => $apiKey,
                     'Accept' => 'application/json',
+                    'User-Agent' => 'UIS-SIHUMAS-Integration/1.0',
                 ])
                 ->post($baseUrl . '/api/v1/integrations/kegiatan-harian', array_merge([
                     'source_app' => 'sihumas',

@@ -105,6 +105,7 @@ class SimKinerjaIntegrationTest extends TestCase
         Http::assertSent(function (HttpRequest $request) use ($humas, $pengajuan) {
             return $request->url() === 'https://simkinerja.uisbatam.com/api/v1/integrations/kegiatan-harian'
                 && $request->hasHeader('X-API-Key', 'test-api-key-123')
+                && $request->hasHeader('User-Agent', 'UIS-SIHUMAS-Integration/1.0')
                 && $request['source_app'] === 'sihumas'
                 && $request['user_identifier'] === $humas->email
                 && $request['user_name'] === $humas->name
