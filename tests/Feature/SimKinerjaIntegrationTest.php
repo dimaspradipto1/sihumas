@@ -189,4 +189,45 @@ class SimKinerjaIntegrationTest extends TestCase
                 && $request['external_ref_prefix'] === "sihumas-pelaporan-{$publikasi->id}";
         });
     }
+
+    public function test_backfill_simkinerja_command_supports_dry_run_and_sync(): void
+    {
+        Config::set('services.simkinerja.url', 'https://simkinerja.uisbatam.com');
+        Config::set('services.simkinerja.api_key', 'test-api-key-123');
+
+        Http::fake([
+            'https://simkinerja.uisbatam.com/api/v1/integrations/kegiatan-harian' => Http::response(['status' => 'ok'], 200),
+        ]);
+
+        $pic = User::factory()->create(['name' => 'Habib Backfill Test', 'email' => 'habib.backfill@uis.ac.id', 'is_humas' => true]);
+        $pengajuan = Pengajuan::create([
+            'user_id' => $pic->id,
+            'unit_kegiatan' => 'BAAK',
+            'nama_kegiatan' => 'Dokumentasi',
+            'judul_kegiatan' => 'Backfill Test Event',
+            'tgl_awal' => now()->toDateString(),
+            'tgl_selesai' => now()->toDateString(),
+            'status' => 'diterima',
+            'petugas_ditugaskan' => $pic->name,
+            'pic_petugas' => [['nama' => $pic->name, 'no_wa' => '081234567890', 'peran' => 'dokumentasi']],
+        ]);
+        Publikasi::create([
+            'pengajuan_id' => $pengajuan->id,
+            'user_id' => $pic->id,
+            'link_dokumentasi' => 'https://drive.google.com/drive/folders/backfill',
+            'status_validasi' => 'disetujui',
+        ]);
+
+        // Dry-run tidak mengirim HTTP request
+        $this->artisan('simkinerja:backfill --dry-run')->assertExitCode(0);
+        Http::assertNothingSent();
+
+        // Eksekusi backfill mengirim ke SIM Kinerja
+        $this->artisan('simkinerja:backfill')->assertExitCode(0);
+        Http::assertSent(function (HttpRequest $request) use ($pic) {
+            return $request->url() === 'https://simkinerja.uisbatam.com/api/v1/integrations/kegiatan-harian'
+                && $request['user_identifier'] === $pic->email
+                && $request['status'] === 'Disetujui';
+        });
+    }
 }
