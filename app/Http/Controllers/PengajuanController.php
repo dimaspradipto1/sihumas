@@ -646,7 +646,16 @@ class PengajuanController extends Controller
             return redirect()->route('pengajuan.index');
         }
 
+        $pengajuanId = $pengajuan->id;
+        $publikasiId = $pengajuan->publikasi?->id;
         $pengajuan->delete();
+
+        SimKinerjaService::hapusByPrefix("sihumas-verifikasi-{$pengajuanId}");
+        if ($publikasiId) {
+            SimKinerjaService::hapusByPrefix("sihumas-pelaporan-{$publikasiId}");
+            SimKinerjaService::hapusByPrefix("sihumas-validasi-{$publikasiId}");
+        }
+
         Alert::success('SUSSCESS', 'data deleted successfully')->autoclose(2000)->toToast()->timerProgressBar();
         return redirect()->route('pengajuan.index');
     }

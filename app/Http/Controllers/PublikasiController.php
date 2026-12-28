@@ -419,7 +419,12 @@ class PublikasiController extends Controller
      */
     public function destroy(Publikasi $publikasi)
     {
+        $publikasiId = $publikasi->id;
         $publikasi->delete();
+
+        SimKinerjaService::hapusByPrefix("sihumas-pelaporan-{$publikasiId}");
+        SimKinerjaService::hapusByPrefix("sihumas-validasi-{$publikasiId}");
+
         Alert::success('Success, Data Successfully Deleted')->toToast()->autoclose(3000);
         return redirect()->route('publikasi.index');
     }

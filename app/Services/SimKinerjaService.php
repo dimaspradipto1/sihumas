@@ -76,16 +76,38 @@ class SimKinerjaService
             ? \Carbon\Carbon::parse($pengajuan->tgl_awal)->format('Y-m-d')
             : now()->format('Y-m-d');
 
+        // Ambil link hasil kerja sesuai jenis pengajuan di SIHUMAS
+        $firstPubLink = null;
+        if (!empty($publikasi->link_publikasi)) {
+            $decoded = json_decode((string) $publikasi->link_publikasi, true);
+            $firstPubLink = is_array($decoded) ? ($decoded[0] ?? null) : trim((string) $publikasi->link_publikasi);
+        }
+        $jenisLower = strtolower((string) $jenis);
+        $linkHasil = match (true) {
+            str_contains($jenisLower, 'desain')      => $pengajuan?->link_desain ?: ($publikasi->link_dokumentasi ?: $firstPubLink),
+            str_contains($jenisLower, 'dokumentasi') => $publikasi->link_dokumentasi ?: ($firstPubLink ?: $pengajuan?->link_desain),
+            default                                  => $firstPubLink ?: ($publikasi->link_dokumentasi ?: $pengajuan?->link_desain),
+        };
+        $statusSim = match ($publikasi->status_validasi) {
+            'disetujui'    => 'Disetujui',
+            'perlu_revisi' => 'Perlu Revisi',
+            'ditolak'      => 'Ditolak',
+            default        => 'Menunggu Validasi',
+        };
+
         self::logKegiatanHarian([
             'user_identifier' => $actor->email,
-            'user_name' => $actor->name,
-            'uraian_tugas' => "Pelaporan {$jenis} - {$judul}",
-            'external_ref' => "sihumas-pelaporan-{$publikasi->id}-user-{$actor->id}",
-            'kategori' => 'Rutinitas',
-            'tanggal' => $tanggalPelaksanaan,
-            'waktu_mulai' => $waktuMulai,
-            'waktu_selesai' => $waktuSelesai,
-            'url_external' => route('publikasi.show', $target),
+            'user_name'       => $actor->name,
+            'uraian_tugas'    => "Pelaporan {$jenis} - {$judul}",
+            'external_ref'    => "sihumas-pelaporan-{$publikasi->id}-user-{$actor->id}",
+            'as_standalone'   => true,
+            'kategori'        => 'Rutinitas',
+            'tanggal'         => $tanggalPelaksanaan,
+            'waktu_mulai'     => $waktuMulai,
+            'waktu_selesai'   => $waktuSelesai,
+            'status'          => $statusSim,
+            'url_external'    => $linkHasil ?: route('publikasi.show', $target),
+            'hasil_kerja'     => $publikasi->upload_laporan ?: "Pelaporan {$jenis} selesai diunggah pada SIHUMAS.",
         ]);
     }
 
@@ -139,5 +161,30 @@ class SimKinerjaService
             'waktu_selesai' => now()->format('H:i'),
             'url_external' => route('pengajuan.show', $pengajuan->id),
         ]);
+    }
+
+    /**
+     * Hapus log kinerja terkait di SIM Kinerja berdasarkan prefix external_ref.
+     */
+    public static function hapusByPrefix(string $prefix): void
+    {
+        if (!self::isConfigured()) {
+            return;
+        }
+
+        try {
+            Http::timeout(5)
+                ->withHeaders([
+                    'X-API-Key'  => (string) config('services.simkinerja.api_key'),
+                    'Accept'     => 'application/json',
+                    'User-Agent' => 'UIS-SIHUMAS-Integration/1.0',
+                ])
+                ->post(rtrim((string) config('services.simkinerja.url'), '/') . '/api/v1/integrations/kegiatan-harian/delete', [
+                    'source_app'          => 'sihumas',
+                    'external_ref_prefix' => $prefix,
+                ]);
+        } catch (\Throwable $e) {
+            Log::warning('Gagal sync hapus ke SIM Kinerja: ' . $e->getMessage());
+        }
     }
 }

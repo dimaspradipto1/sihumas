@@ -148,7 +148,45 @@ class SimKinerjaIntegrationTest extends TestCase
         Http::assertSentCount(1);
         Http::assertSent(function (HttpRequest $request) use ($humas) {
             return $request['user_identifier'] === $humas->email
+                && $request['as_standalone'] === true
+                && $request['status'] === 'Menunggu Validasi'
+                && $request['url_external'] === 'https://drive.google.com/file/d/desain123/view'
+                && str_contains($request['hasil_kerja'], 'Pelaporan Desain')
                 && str_contains($request['uraian_tugas'], 'Flyer Seminar Nasional');
+        });
+    }
+
+    public function test_deleting_publikasi_calls_simkinerja_delete_by_prefix(): void
+    {
+        Config::set('services.simkinerja.url', 'https://simkinerja.uisbatam.com');
+        Config::set('services.simkinerja.api_key', 'test-api-key-123');
+
+        Http::fake([
+            'https://simkinerja.uisbatam.com/api/v1/integrations/kegiatan-harian/delete' => Http::response(['status' => 'ok'], 200),
+        ]);
+
+        $admin = User::factory()->create(['is_admin' => true, 'is_humas' => false]);
+        $pengajuan = Pengajuan::create([
+            'user_id' => $admin->id,
+            'unit_kegiatan' => 'BAAK',
+            'nama_kegiatan' => 'Desain',
+            'judul_kegiatan' => 'Hapus Test',
+            'tgl_awal' => now()->toDateString(),
+            'tgl_selesai' => now()->toDateString(),
+            'status' => 'diterima',
+        ]);
+        $publikasi = Publikasi::create([
+            'pengajuan_id' => $pengajuan->id,
+            'user_id' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)->delete(route('publikasi.destroy', $publikasi->id))
+            ->assertRedirect(route('publikasi.index'));
+
+        Http::assertSent(function (HttpRequest $request) use ($publikasi) {
+            return $request->url() === 'https://simkinerja.uisbatam.com/api/v1/integrations/kegiatan-harian/delete'
+                && $request['source_app'] === 'sihumas'
+                && $request['external_ref_prefix'] === "sihumas-pelaporan-{$publikasi->id}";
         });
     }
 }
